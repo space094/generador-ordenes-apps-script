@@ -20,6 +20,12 @@ Un equipo técnico recibe cada día varios avisos de un portal de proveedores. A
 
 La página está pensada para usarse desde el teléfono: pestaña **Nueva orden** (foto o texto del aviso, vista previa y botón *Crear orden*) y pestaña **Completar orden** (horario, técnicos y materiales de una orden ya creada).
 
+| Vista previa | Órdenes creadas | Completar orden |
+|---|---|---|
+| <img src="docs/img/vista-previa.png" alt="Vista previa de dos avisos, uno con local fuera de la base" width="260"> | <img src="docs/img/ordenes-creadas.png" alt="Órdenes creadas con su correlativo y botón Generar PDF" width="260"> | <img src="docs/img/completar-orden.png" alt="Formulario para completar una orden después de la visita" width="260"> |
+
+> Vista de demostración. Apps Script solo corre dentro de Google, así que estas imágenes se generaron ejecutando `Index.html` y `Code.gs` fuera de Google, con las hojas simuladas en memoria y los avisos ficticios de `ejemplos/aviso-ejemplo.txt`.
+
 ## Arquitectura
 
 ```mermaid
