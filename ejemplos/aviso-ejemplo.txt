@@ -1,0 +1,18 @@
+N° de Orden Proveedor: 10004521
+Prioridad de la orden: Emergencia
+Motivo de la prioridad: Equipamiento - Puertas Automáticas
+Nombre Proveedor: Servicios Técnicos Demo
+N° Local: 101
+Nombre de Local: Tienda Centro Demo
+Dirección: Av. Ejemplo 123, Ciudad Demo
+Observaciones: Problema: La puerta no cierra y queda abierta | Causa aparente: Sensor desalineado | Ubicación / Sector: Acceso principal | Tipo de activo: Equipo
+Contacto: Persona Ficticia
+Teléfono: +00 0000 0000
+
+N° de Orden Proveedor: 10004522
+Prioridad de la orden: Normal
+Motivo de la prioridad: Equipamiento - Portillones Automáticos
+N° Local: 205
+Nombre de Local: Tienda Norte Demo
+Dirección: Calle Ficticia 456, Ciudad Demo
+Observaciones: Portillón golpea al cerrar | n/a | Salida | Equipo

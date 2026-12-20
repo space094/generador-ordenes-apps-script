@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_blank">
+  <meta charset="utf-8">
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 16px; background: #f4f5f7; color: #1f2933; }
+    h1 { font-size: 20px; margin: 0 0 12px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab { flex: 1; margin: 0; padding: 10px; font-size: 15px; background: #d5dbe3; color: #1f2933; }
+    .tab.activa { background: #1a56a0; color: #fff; }
+    textarea, input, select { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; border: 1px solid #b8c0cc; border-radius: 8px; background: #fff; }
+    input[type=checkbox] { width: auto; margin-right: 8px; }
+    #texto { height: 38vh; resize: vertical; }
+    details { margin-top: 12px; background: #fff; border: 1px solid #d5dbe3; border-radius: 8px; padding: 10px 12px; }
+    summary { font-size: 16px; font-weight: bold; }
+    label { display: block; margin-top: 10px; font-size: 14px; color: #52606d; }
+    label.check { color: #1f2933; font-size: 15px; }
+    .grupo { margin-top: 14px; padding-top: 6px; border-top: 1px solid #e4e7eb; font-size: 14px; font-weight: bold; color: #1a56a0; }
+    .fila { display: flex; gap: 10px; }
+    .fila > div { flex: 1; }
+    .repuesto { border: 1px solid #d5dbe3; border-radius: 8px; padding: 8px; margin-top: 8px; }
+    button { width: 100%; margin-top: 12px; padding: 14px; font-size: 17px; border: 0; border-radius: 8px; background: #1a56a0; color: #fff; }
+    button.sec { background: #52606d; }
+    button.chico { width: auto; margin-top: 8px; padding: 8px 14px; font-size: 15px; }
+    button:disabled { background: #8aa4c4; }
+    .res { margin-top: 16px; }
+    .item { background: #fff; border: 1px solid #d5dbe3; border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+    .item a { font-size: 17px; word-break: break-word; }
+    .titulo { font-size: 17px; font-weight: bold; margin-bottom: 6px; }
+    .dato { font-size: 14px; margin-top: 4px; word-break: break-word; white-space: pre-wrap; }
+    .dato b { color: #52606d; }
+    .corr { margin-top: 6px; font-size: 14px; color: #52606d; }
+    .aviso { color: #9a5b00; margin-top: 6px; font-size: 14px; }
+    .existe { color: #b00020; margin-top: 8px; font-size: 14px; }
+    .nota { color: #1a56a0; margin-top: 8px; font-size: 14px; }
+    .error { color: #b00020; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Orden de trabajo</h1>
+  <div class="tabs">
+    <button class="tab activa" id="tabNueva" onclick="mostrar('nueva')">Nueva orden</button>
+    <button class="tab" id="tabCompletar" onclick="mostrar('completar')">Completar orden</button>
+  </div>
+
+  <section id="nueva">
+    <label>Foto o captura del ticket</label>
+    <input type="file" id="foto" accept="image/*" onchange="leerImagen()">
+    <div class="dato" id="estadoFoto"></div>
+    <textarea id="texto" placeholder="Pega aquí el texto del ticket"></textarea>
+    <details>
+      <summary>Datos del trabajo (opcional)</summary>
+      <div id="extrasN"></div>
+    </details>
+    <button id="btnRevisar" onclick="revisar()">Revisar</button>
+    <div class="res" id="previa"></div>
+    <div class="res" id="res"></div>
+  </section>
+
+  <section id="completar" style="display:none">
+    <label>N° de ticket</label>
+    <input type="text" id="ticketC" inputmode="numeric">
+    <div id="extrasC"></div>
+    <button id="btnGuardar" onclick="guardar()">Guardar datos</button>
+    <div class="res" id="resC"></div>
+  </section>
+
+  <script>
+    let catalogo = null;
+    let textoRevisado = '';
+    let extrasRevisados = null;
+
+    function el(tag, clase, texto) {
+      const e = document.createElement(tag);
+      if (clase) e.className = clase;
+      if (texto !== undefined) e.textContent = texto;
+      return e;
+    }
+
+    function v(id) {
+      const e = document.getElementById(id);
+      return e ? e.value.trim() : '';
+    }
+
+    function mostrar(cual) {
+      document.getElementById('nueva').style.display = cual === 'nueva' ? '' : 'none';
+      document.getElementById('completar').style.display = cual === 'completar' ? '' : 'none';
+      document.getElementById('tabNueva').className = 'tab' + (cual === 'nueva' ? ' activa' : '');
+      document.getElementById('tabCompletar').className = 'tab' + (cual === 'completar' ? ' activa' : '');
+    }
+
+    function campo(padre, etiqueta, input) {
+      padre.appendChild(el('label', '', etiqueta));
+      padre.appendChild(input);
+      return input;
+    }
+
+    function entrada(id, tipo) {
+      const i = document.createElement('input');
+      i.type = tipo; i.id = id;
+      return i;
+    }
+
+    function lista(id, opciones, vacio) {
+      const s = document.createElement('select');
+      s.id = id;
+      if (vacio !== null) s.appendChild(new Option(vacio, ''));
+      opciones.forEach(function (o) { s.appendChild(new Option(o, o)); });
+      return s;
+    }
+
+    // Campo de texto con sugerencias: permite elegir de la lista o escribir otro valor
+    function sugerencias(id, opciones) {
+      const i = entrada(id, 'text');
+      const dl = document.createElement('datalist');
+      dl.id = id + '_lista';
+      opciones.forEach(function (o) { dl.appendChild(new Option(o, o)); });
+      i.setAttribute('list', dl.id);
+      const caja = el('div');
+      caja.appendChild(i); caja.appendChild(dl);
+      return { caja: caja, input: i };
+    }
+
+    function casilla(padre, id, texto, marcada) {
+      const lab = el('label', 'check');
+      const c = entrada(id, 'checkbox');
+      c.checked = !!marcada;
+      c.setAttribute('data-defecto', marcada ? '1' : '');
+      lab.appendChild(c);
+      lab.appendChild(document.createTextNode(texto));
+      padre.appendChild(lab);
+      return c;
+    }
+
+    function enFila(contenedor, a, b) {
+      const f = el('div', 'fila');
+      const x = el('div'); x.appendChild(a); f.appendChild(x);
+      const y = el('div'); y.appendChild(b); f.appendChild(y);
+      contenedor.appendChild(f);
+    }
+
+    function bloque(etiqueta, input) {
+      const d = el('div');
+      campo(d, etiqueta, input);
+      return d;
+    }
+
+    function agregarRepuesto(p) {
+      const cont = document.getElementById(p + 'repuestos');
+      const caja = el('div', 'repuesto');
+      const sel = lista('', catalogo.repuestos.map(function (r) { return r.nombre; }), null);
+      sel.className = 'rep-nombre';
+      campo(caja, 'Repuesto', sel);
+      const cant = entrada('', 'number'); cant.className = 'rep-cant'; cant.min = 0; cant.step = 'any'; cant.value = 1;
+      cant.setAttribute('inputmode', 'decimal');
+      const ancho = entrada('', 'number'); ancho.className = 'rep-ancho'; ancho.setAttribute('inputmode', 'numeric');
+      const alto = entrada('', 'number'); alto.className = 'rep-alto'; alto.setAttribute('inputmode', 'numeric');
+      const medidas = el('div', 'fila');
+      medidas.appendChild(bloque('Ancho (mm)', ancho));
+      medidas.appendChild(bloque('Alto (mm)', alto));
+      caja.appendChild(bloque('Cantidad', cant));
+      caja.appendChild(medidas);
+      function revisarMedida() {
+        const r = catalogo.repuestos.filter(function (x) { return x.nombre === sel.value; })[0];
+        medidas.style.display = r && r.medida ? '' : 'none';
+      }
+      sel.onchange = revisarMedida;
+      revisarMedida();
+      const quitar = el('button', 'chico sec', 'Quitar');
+      quitar.type = 'button';
+      quitar.onclick = function () { cont.removeChild(caja); };
+      caja.appendChild(quitar);
+      cont.appendChild(caja);
+    }
+
+    // Etapa 1: solo los campos de la hoja. Etapa 2 (levantamiento o presupuesto):
+    // catálogo de repuestos, trabajo armado, garantía, estado final y tipo de hoja.
+    // Se activa con ETAPA_2_ACTIVA = true en Code.gs.
+    function crearExtras(contenedor, p, esNueva) {
+      if (catalogo.etapa2) {
+        contenedor.appendChild(el('div', 'grupo', 'Orden'));
+        enFila(contenedor,
+          bloque('Prioridad', lista(p + 'prioridad', catalogo.prioridades, esNueva ? '(la del aviso)' : '(sin cambio)')),
+          bloque('Turno', lista(p + 'turno', catalogo.turnos, esNueva ? null : '(sin cambio)')));
+        if (esNueva) campo(contenedor, 'Tipo de hoja', lista(p + 'tipoHoja', catalogo.tiposHoja, null));
+        crearExtrasEtapa2(contenedor, p);
+      }
+
+      contenedor.appendChild(el('div', 'grupo', 'Cierre de la visita'));
+      enFila(contenedor, bloque('Hora de entrada', entrada(p + 'horaEntrada', 'time')),
+                         bloque('Hora de salida', entrada(p + 'horaSalida', 'time')));
+      enFila(contenedor, bloque('Fecha de inicio', entrada(p + 'fechaInicio', 'date')),
+                         bloque('Fecha de término', entrada(p + 'fechaTermino', 'date')));
+      const t = entrada(p + 'tecnicos', 'number'); t.min = 0; t.max = 2; t.setAttribute('inputmode', 'numeric');
+      campo(contenedor, 'Cantidad de técnicos (0 a 2)', t);
+      const r = document.createElement('textarea'); r.id = p + 'resumen'; r.rows = 3;
+      campo(contenedor, catalogo.etapa2 ? 'Otro trabajo (texto libre)' : 'Resumen del trabajo', r);
+      const m = document.createElement('textarea'); m.id = p + 'materiales'; m.rows = 3;
+      campo(contenedor, 'Materiales (uno por línea; ejemplo: Perno anclaje x 8)', m);
+      if (catalogo.etapa2) campo(contenedor, 'Estado final', lista(p + 'estadoFinal', catalogo.estados, '(sin indicar)'));
+      if (esNueva) campo(contenedor, 'Correlativo (vacío = se asigna solo)', entrada(p + 'correlativo', 'text'));
+    }
+
+    function crearExtrasEtapa2(contenedor, p) {
+      contenedor.appendChild(el('div', 'grupo', 'Equipo'));
+      campo(contenedor, 'Equipo', lista(p + 'equipo', catalogo.equipos, '(según el aviso)'));
+      const ubic = sugerencias(p + 'ubicacion', catalogo.ubicaciones);
+      contenedor.appendChild(el('label', '', 'Ubicación del equipo (ej.: ACCESO 1, CAJA 12)'));
+      contenedor.appendChild(ubic.caja);
+      const marca = sugerencias(p + 'marca', catalogo.marcas);
+      contenedor.appendChild(el('label', '', 'Marca y modelo'));
+      contenedor.appendChild(marca.caja);
+
+      contenedor.appendChild(el('div', 'grupo', 'Trabajo'));
+      const reps = el('div'); reps.id = p + 'repuestos';
+      contenedor.appendChild(reps);
+      const btnRep = el('button', 'chico', 'Agregar repuesto');
+      btnRep.type = 'button';
+      btnRep.onclick = function () { agregarRepuesto(p); };
+      contenedor.appendChild(btnRep);
+      catalogo.trabajosExtra.forEach(function (t, i) { casilla(contenedor, p + 'extra' + i, t, false); });
+      casilla(contenedor, p + 'cierre', 'Ajuste partes y piezas, limpieza en general (suma útiles de aseo y lubricante)', true);
+      campo(contenedor, 'Garantía', lista(p + 'garantia', catalogo.garantias, 'No aplica'));
+      const o = document.createElement('textarea'); o.id = p + 'observacion'; o.rows = 2;
+      campo(contenedor, 'Observación o recomendación técnica', o);
+    }
+
+    function fechaLatina(iso) {
+      const q = iso.split('-');
+      return q.length === 3 ? q[2] + '-' + q[1] + '-' + q[0] : '';
+    }
+
+    function hoyIso() {
+      const d = new Date();
+      return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    }
+
+    function leerRepuestos(p) {
+      const cajas = document.querySelectorAll('#' + p + 'repuestos .repuesto');
+      return Array.prototype.map.call(cajas, function (c) {
+        return {
+          nombre: c.querySelector('.rep-nombre').value,
+          cantidad: c.querySelector('.rep-cant').value,
+          ancho: c.querySelector('.rep-ancho').value,
+          alto: c.querySelector('.rep-alto').value
+        };
+      }).filter(function (r) { return r.nombre; });
+    }
+
+    function leerExtras(p) {
+      const conHoras = v(p + 'horaEntrada') || v(p + 'horaSalida');
+      const fi = v(p + 'fechaInicio') || (conHoras ? hoyIso() : '');
+      const ft = v(p + 'fechaTermino') || (conHoras ? (v(p + 'fechaInicio') || hoyIso()) : '');
+      const trabajosExtra = catalogo.trabajosExtra.filter(function (t, i) {
+        const c = document.getElementById(p + 'extra' + i);
+        return c && c.checked;
+      });
+      const cierre = document.getElementById(p + 'cierre');
+      return {
+        horaEntrada: v(p + 'horaEntrada'),
+        horaSalida: v(p + 'horaSalida'),
+        fechaInicio: fi ? fechaLatina(fi) : '',
+        fechaTermino: ft ? fechaLatina(ft) : '',
+        tecnicos: v(p + 'tecnicos'),
+        prioridad: v(p + 'prioridad'),
+        turno: v(p + 'turno'),
+        tipoHoja: v(p + 'tipoHoja'),
+        correlativo: v(p + 'correlativo'),
+        equipo: v(p + 'equipo'),
+        ubicacion: v(p + 'ubicacion'),
+        marca: v(p + 'marca'),
+        repuestos: leerRepuestos(p),
+        trabajosExtra: trabajosExtra,
+        cierre: cierre ? cierre.checked : true,
+        resumen: v(p + 'resumen'),
+        materiales: v(p + 'materiales').split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
+        garantia: v(p + 'garantia'),
+        observacion: v(p + 'observacion'),
+        estadoFinal: v(p + 'estadoFinal')
+      };
+    }
+
+    function limpiarExtras(p) {
+      ['horaEntrada', 'horaSalida', 'fechaInicio', 'fechaTermino', 'tecnicos', 'resumen', 'materiales',
+       'correlativo', 'equipo', 'ubicacion', 'marca', 'garantia', 'observacion', 'estadoFinal', 'prioridad']
+        .forEach(function (k) { const e = document.getElementById(p + k); if (e) e.value = ''; });
+      ['turno', 'tipoHoja'].forEach(function (k) {
+        const e = document.getElementById(p + k); if (e) e.selectedIndex = 0;
+      });
+      const reps = document.getElementById(p + 'repuestos');
+      if (reps) reps.textContent = '';
+      Array.prototype.forEach.call(document.querySelectorAll('#extras' + (p === 'n_' ? 'N' : 'C') + ' input[type=checkbox]'),
+        function (c) { c.checked = c.getAttribute('data-defecto') === '1'; });
+    }
+
+    function mostrarError(cont, e) {
+      cont.appendChild(el('div', 'error', (e && e.message) ? e.message : String(e)));
+    }
+
+    // ---------- Nueva orden ----------
+
+    // Reduce la foto a 1600 px como máximo y la envía a Gemini para llenar el texto
+    function leerImagen() {
+      const f = document.getElementById('foto').files[0];
+      const estado = document.getElementById('estadoFoto');
+      if (!f) return;
+      estado.textContent = 'Leyendo imagen...';
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = function () {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k);
+        c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        const b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+        google.script.run
+          .withSuccessHandler(function (txt) {
+            const t = document.getElementById('texto');
+            t.value = (t.value.trim() ? t.value.trim() + '\n\n' : '') + txt;
+            estado.textContent = 'Listo: revisa el texto y pulsa Revisar.';
+            document.getElementById('foto').value = '';
+          })
+          .withFailureHandler(function (e) {
+            estado.textContent = '';
+            mostrarError(estado, e);
+            document.getElementById('foto').value = ''; // permite volver a elegir la misma foto
+          })
+          .extraerDesdeImagen(b64, 'image/jpeg');
+      };
+      img.onerror = function () { estado.textContent = 'No pude abrir la imagen.'; };
+      img.src = url;
+    }
+
+    function revisar() {
+      const btn = document.getElementById('btnRevisar');
+      const previa = document.getElementById('previa');
+      document.getElementById('res').textContent = '';
+      previa.textContent = '';
+      if (!catalogo) { mostrarError(previa, 'La página aún está cargando; intenta en unos segundos.'); return; }
+      textoRevisado = document.getElementById('texto').value;
+      extrasRevisados = leerExtras('n_');
+      btn.disabled = true; btn.textContent = 'Revisando...';
+      google.script.run
+        .withSuccessHandler(function (l) {
+          btn.disabled = false; btn.textContent = 'Revisar';
+          mostrarPrevia(l);
+        })
+        .withFailureHandler(function (e) {
+          btn.disabled = false; btn.textContent = 'Revisar';
+          mostrarError(previa, e);
+        })
+        .previsualizar(textoRevisado, extrasRevisados);
+    }
+
+    function dato(padre, etiqueta, valor) {
+      if (!valor) return;
+      const d = el('div', 'dato');
+      d.appendChild(el('b', '', etiqueta + ': '));
+      d.appendChild(document.createTextNode(valor));
+      padre.appendChild(d);
+    }
+
+    function mostrarPrevia(l) {
+      const previa = document.getElementById('previa');
+      previa.textContent = '';
+      l.forEach(function (t) {
+        const card = el('div', 'item');
+        card.appendChild(el('div', 'titulo', 'Ticket ' + t.ticket + ' - ' + (t.prioridad || 'sin prioridad')));
+        dato(card, 'Local', t.local);
+        dato(card, 'Dirección', t.direccion);
+        dato(card, 'Motivo', t.motivo);
+        dato(card, 'Trabajo', t.trabajo);
+        dato(card, 'Materiales', t.materiales.join('\n'));
+        dato(card, 'Sector', t.sector);
+        t.avisos.forEach(function (a) { card.appendChild(el('div', 'aviso', a)); });
+        if (t.cierre) {
+          card.appendChild(el('div', 'nota', 'Se creará la hoja de cierre con el correlativo ' + t.correlativoExistente + '.'));
+        } else if (t.existente) {
+          const ex = el('div', 'existe', 'Este ticket ya tiene una orden (correlativo ' + t.correlativoExistente + '). ');
+          const a = el('a', '', 'Abrirla'); a.href = t.existente;
+          ex.appendChild(a);
+          card.appendChild(ex);
+          const lab = el('label', 'check');
+          const chk = document.createElement('input');
+          chk.type = 'checkbox'; chk.className = 'forzar'; chk.setAttribute('data-ticket', t.ticket);
+          lab.appendChild(chk);
+          lab.appendChild(document.createTextNode('Crear otra de todos modos'));
+          card.appendChild(lab);
+        }
+        previa.appendChild(card);
+      });
+      const crear = el('button', '', 'Crear orden');
+      crear.id = 'btnCrear'; crear.onclick = crearOrdenes;
+      previa.appendChild(crear);
+      const editar = el('button', 'sec', 'Editar texto');
+      editar.onclick = function () { previa.textContent = ''; };
+      previa.appendChild(editar);
+    }
+
+    function crearOrdenes() {
+      const btn = document.getElementById('btnCrear');
+      const res = document.getElementById('res');
+      const forzar = [];
+      Array.prototype.forEach.call(document.querySelectorAll('input.forzar'), function (c) {
+        if (c.checked) forzar.push(c.getAttribute('data-ticket'));
+      });
+      res.textContent = '';
+      btn.disabled = true; btn.textContent = 'Generando...';
+      google.script.run
+        .withSuccessHandler(function (l) {
+          document.getElementById('previa').textContent = '';
+          l.forEach(function (r) { res.appendChild(tarjetaResultado(r)); });
+          if (l.every(function (r) { return !r.error; })) {
+            document.getElementById('texto').value = '';
+            limpiarExtras('n_');
+          }
+        })
+        .withFailureHandler(function (e) {
+          btn.disabled = false; btn.textContent = 'Crear orden';
+          mostrarError(res, e);
+        })
+        .procesarTexto(textoRevisado, forzar, extrasRevisados);
+    }
+
+    function tarjetaResultado(r) {
+      const div = el('div', 'item');
+      if (r.error) {
+        div.appendChild(el('div', 'error', 'Ticket ' + r.ticket + ': ' + r.error));
+        return div;
+      }
+      const a = el('a', '', r.archivo); a.href = r.url;
+      div.appendChild(a);
+      if (r.correlativo) div.appendChild(el('div', 'corr', 'Correlativo: ' + r.correlativo));
+      if (r.aviso) div.appendChild(el('div', 'aviso', r.aviso));
+      if (r.cambios && r.cambios.length) div.appendChild(el('div', 'corr', 'Actualizado: ' + r.cambios.join(', ')));
+      agregarBotonPdf(div, r.ticket);
+      return div;
+    }
+
+    function agregarBotonPdf(div, ticket) {
+      const b = el('button', 'chico', 'Generar PDF');
+      b.onclick = function () {
+        b.disabled = true; b.textContent = 'Generando PDF...';
+        google.script.run
+          .withSuccessHandler(function (p) {
+            b.style.display = 'none';
+            const l = el('a', '', 'PDF: ' + p.nombre); l.href = p.url;
+            const w = el('div', 'dato'); w.appendChild(l);
+            div.appendChild(w);
+          })
+          .withFailureHandler(function (e) {
+            b.disabled = false; b.textContent = 'Generar PDF';
+            mostrarError(div, e);
+          })
+          .generarPdf(ticket);
+      };
+      div.appendChild(b);
+    }
+
+    // ---------- Completar orden ----------
+
+    function guardar() {
+      const btn = document.getElementById('btnGuardar');
+      const res = document.getElementById('resC');
+      const ticket = v('ticketC');
+      res.textContent = '';
+      if (!ticket) { mostrarError(res, 'Escribe el N° de ticket.'); return; }
+      if (!catalogo) { mostrarError(res, 'La página aún está cargando; intenta en unos segundos.'); return; }
+      btn.disabled = true; btn.textContent = 'Guardando...';
+      google.script.run
+        .withSuccessHandler(function (r) {
+          btn.disabled = false; btn.textContent = 'Guardar datos';
+          res.appendChild(tarjetaResultado({ ticket: r.ticket, archivo: r.archivo, url: r.url, correlativo: '', cambios: r.cambios }));
+          limpiarExtras('c_');
+        })
+        .withFailureHandler(function (e) {
+          btn.disabled = false; btn.textContent = 'Guardar datos';
+          mostrarError(res, e);
+        })
+        .completarOrden(ticket, leerExtras('c_'));
+    }
+
+    // ---------- Inicio: carga los catálogos y arma los formularios ----------
+
+    google.script.run
+      .withSuccessHandler(function (c) {
+        catalogo = c;
+        crearExtras(document.getElementById('extrasN'), 'n_', true);
+        crearExtras(document.getElementById('extrasC'), 'c_', false);
+      })
+      .withFailureHandler(function (e) {
+        mostrarError(document.getElementById('nueva'), e);
+      })
+      .obtenerCatalogos();
+  </script>
+</body>
+</html>
