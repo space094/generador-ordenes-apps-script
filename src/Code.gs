@@ -1155,7 +1155,13 @@ function aTextoCrudo_(t) {
     ['Dirección', t.direccion],
     ['Observaciones', t.observaciones]
   ];
-  return campos.map(([e, v]) => e + ': ' + String(v == null ? '' : v).replace(/\s+/g, ' ').trim()).join('\n');
+  // En Observaciones cada salto de línea separa una parte (Problema, Sector, ...):
+  // se conserva como " | " para que parsearObservaciones_ no pierda el sector.
+  return campos.map(([e, v]) => {
+    let txt = String(v == null ? '' : v);
+    if (e === 'Observaciones') txt = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join(' | ');
+    return e + ': ' + txt.replace(/\s+/g, ' ').trim();
+  }).join('\n');
 }
 
 // =====================================================================
